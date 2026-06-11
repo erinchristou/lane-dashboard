@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lane On-Time Dashboard</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f0f2f5;
+      color: #1a1a2e;
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    .topbar {
+      background: #1a1a2e;
+      color: #fff;
+      padding: 0 2rem;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+    .topbar h1 { font-size: 1.1rem; font-weight: 700; flex: 1; }
+    .topbar .meta { font-size: 0.78rem; color: #9ca3af; }
+
+    /* ── Load screen ── */
+    #loadScreen {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: calc(100vh - 56px);
+      gap: 1.5rem;
+      padding: 2rem;
+    }
+    .load-card {
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+      padding: 2.5rem 3rem;
+      text-align: center;
+      max-width: 460px;
+      width: 100%;
+    }
+    .load-card .icon { font-size: 2.8rem; margin-bottom: 1rem; }
+    .load-card h2 { font-size: 1.2rem; margin-bottom: 0.5rem; }
+    .load-card p  { font-size: 0.875rem; color: #6b7280; margin-bottom: 1.75rem; line-height: 1.6; }
+    .btn-row { display: flex; flex-direction: column; gap: 0.75rem; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+      padding: 0.7rem 1.5rem;
+      border-radius: 8px;
+      font-size: 0.9rem; font-weight: 600;
+      cursor: pointer; border: none; transition: opacity 0.15s;
+    }
+    .btn:hover { opacity: 0.85; }
+    .btn-primary { background: #1a1a2e; color: #fff; }
+    .btn-secondary { background: #e5e7eb; color: #374151; }
+    #fileInput { display: none; }
+    .divider { display: flex; align-items: center; gap: 0.75rem; color: #9ca3af; font-size: 0.8rem; }
+    .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: #e5e7eb; }
+
+    /* ── Dashboard ── */
+    #dashboard { display: none; padding: 1.5rem 2rem 2rem; }
+
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .kpi {
+      background: #fff;
+      border-radius: 10px;
+      padding: 1.1rem 1.3rem;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.07);
+    }
+    .kpi .label { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #6b7280; margin-bottom: 0.35rem; }
+    .kpi .value { font-size: 1.8rem; font-weight: 700; line-height: 1; }
+    .kpi .sub   { font-size: 0.78rem; color: #9ca3af; margin-top: 0.25rem; }
+
+    .section-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 0.75rem;
+    }
+    .section-header h2 { font-size: 0.95rem; font-weight: 700; }
+    .section-header .hint { font-size: 0.78rem; color: #9ca3af; }
+
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.07);
+      overflow: hidden;
+      margin-bottom: 1.5rem;
+    }
+
+    /* ── Table ── */
+    table { width: 100%; border-collapse: collapse; }
+    thead { background: #1a1a2e; color: #fff; }
+    th {
+      padding: 0.8rem 1.1rem;
+      text-align: left; font-size: 0.75rem; font-weight: 600;
+      letter-spacing: 0.05em; text-transform: uppercase;
+      cursor: pointer; user-select: none; white-space: nowrap;
+    }
+    th:hover { background: #2d2d4e; }
+    th .si { display: inline-block; margin-left: 5px; font-size: 0.65rem; opacity: 0.4; }
+    th.asc  .si::after  { content: "▲"; opacity: 1; }
+    th.desc .si::after  { content: "▼"; opacity: 1; }
+    th:not(.asc):not(.desc) .si::after { content: "⇅"; }
+    tbody tr { border-bottom: 1px solid #f0f0f0; transition: background 0.1s; }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: #f8f9ff; }
+    td { padding: 0.8rem 1.1rem; font-size: 0.875rem; }
+    td.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+    .pct-wrap { display: flex; align-items: center; gap: 0.6rem; justify-content: flex-end; }
+    .pct-bg { width: 72px; height: 7px; background: #e5e7eb; border-radius: 4px; overflow: hidden; }
+    .pct-fill { height: 100%; border-radius: 4px; }
+    .pct-lbl { font-variant-numeric: tabular-nums; font-weight: 600; width: 3.6rem; text-align: right; }
+
+    .badge {
+      display: inline-block; padding: 0.15rem 0.5rem;
+      border-radius: 999px; font-size: 0.7rem; font-weight: 600;
+    }
+    .g { background: #dcfce7; color: #166534; }
+    .y { background: #fef9c3; color: #854d0e; }
+    .r { background: #fee2e2; color: #991b1b; }
+
+    tfoot td {
+      padding: 0.65rem 1.1rem; font-size: 0.78rem;
+      color: #9ca3af; border-top: 1px solid #e5e7eb;
+    }
+
+    /* ── Toolbar ── */
+    .toolbar {
+      display: flex; gap: 0.75rem; align-items: center;
+      margin-bottom: 1rem; flex-wrap: wrap;
+    }
+    .toolbar input[type=text] {
+      flex: 1; min-width: 200px;
+      padding: 0.55rem 0.9rem; border: 1px solid #d1d5db;
+      border-radius: 7px; font-size: 0.875rem; outline: none;
+    }
+    .toolbar input[type=text]:focus { border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99,102,241,0.15); }
+    .filter-btn {
+      padding: 0.55rem 1rem; border-radius: 7px; font-size: 0.8rem;
+      font-weight: 600; cursor: pointer; border: 1px solid #d1d5db;
+      background: #fff; color: #374151; transition: all 0.12s;
+    }
+    .filter-btn.active { background: #1a1a2e; color: #fff; border-color: #1a1a2e; }
+
+    .reload-btn {
+      margin-left: auto; padding: 0.55rem 1rem;
+      border-radius: 7px; font-size: 0.8rem; font-weight: 600;
+      cursor: pointer; border: none; background: #e5e7eb; color: #374151;
+    }
+    .reload-btn:hover { background: #d1d5db; }
+
+    /* ── Bottom charts row ── */
+    .charts-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    @media (max-width: 700px) { .charts-row { grid-template-columns: 1fr; } }
+
+    .chart-card {
+      background: #fff; border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.07);
+      padding: 1.1rem 1.3rem;
+    }
+    .chart-card h3 { font-size: 0.8rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.05em; color: #6b7280; margin-bottom: 1rem; }
+
+    /* horizontal bar chart */
+    .hbar-row { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.55rem; font-size: 0.78rem; }
+    .hbar-label { width: 130px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0; color: #374151; }
+    .hbar-bg { flex: 1; height: 14px; background: #f3f4f6; border-radius: 4px; overflow: hidden; }
+    .hbar-fill { height: 100%; border-radius: 4px; }
+    .hbar-val { width: 36px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+
+    /* donut */
+    .donut-wrap { display: flex; align-items: center; gap: 1.5rem; }
+    svg.donut { transform: rotate(-90deg); }
+    .donut-legend { display: flex; flex-direction: column; gap: 0.5rem; font-size: 0.8rem; }
+    .legend-item { display: flex; align-items: center; gap: 0.45rem; }
+    .legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  </style>
+</head>
+<body>
+
+<div class="topbar">
+  <h1>Lane On-Time Dashboard</h1>
+  <span class="meta" id="topMeta"></span>
+</div>
+
+<!-- ── Load Screen ── -->
+<div id="loadScreen">
+  <div class="load-card">
+    <div class="icon">📂</div>
+    <h2>Load Your Lane Data</h2>
+    <p>Select your CSV file exported from Excel, or click <strong>Use Sample Data</strong> to see the dashboard with synthetic data right now.</p>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="document.getElementById('fileInput').click()">
+        📄 Browse for CSV File
+      </button>
+      <input type="file" id="fileInput" accept=".csv,.txt" onchange="loadFile(event)">
+      <div class="divider">or</div>
+      <button class="btn btn-secondary" onclick="loadSample()">
+        ⚡ Use Sample Data
+      </button>
+    </div>
+  </div>
+  <p style="font-size:0.78rem;color:#9ca3af;text-align:center">
+    Expected columns: <code>Origin, Destination, Loads, OnTimePct, AvgTransitDays, MissedLoads</code>
+  </p>
+</div>
+
+<!-- ── Dashboard ── -->
+<div id="dashboard">
+
+  <div class="toolbar">
+    <input type="text" id="searchBox" placeholder="🔍  Search lanes…" oninput="applyFilters()">
+    <button class="filter-btn active" data-filter="all"    onclick="setFilter(this)">All</button>
+    <button class="filter-btn"        data-filter="green"  onclick="setFilter(this)">● On Track (≥95%)</button>
+    <button class="filter-btn"        data-filter="yellow" onclick="setFilter(this)">● Watch (90–94%)</button>
+    <button class="filter-btn"        data-filter="red"    onclick="setFilter(this)">● At Risk (&lt;90%)</button>
+    <button class="reload-btn" onclick="resetToLoad()">↩ Load Different File</button>
+  </div>
+
+  <!-- KPI cards -->
+  <div class="kpi-row">
+    <div class="kpi">
+      <div class="label">Total Lanes</div>
+      <div class="value" id="kpiLanes">—</div>
+      <div class="sub">in dataset</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Total Loads</div>
+      <div class="value" id="kpiLoads">—</div>
+      <div class="sub">across all lanes</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Wtd. Avg On-Time</div>
+      <div class="value" id="kpiAvg" style="color:#22c55e">—</div>
+      <div class="sub">weighted by load count</div>
+    </div>
+    <div class="kpi">
+      <div class="label">Missed Loads</div>
+      <div class="value" id="kpiMissed" style="color:#ef4444">—</div>
+      <div class="sub">total late deliveries</div>
+    </div>
+    <div class="kpi">
+      <div class="label">At-Risk Lanes</div>
+      <div class="value" id="kpiRisk" style="color:#ef4444">—</div>
+      <div class="sub">below 90% on-time</div>
+    </div>
+  </div>
+
+  <!-- Charts row -->
+  <div class="charts-row">
+    <div class="chart-card">
+      <h3>Top 8 Lanes by Load Volume</h3>
+      <div id="barChart"></div>
+    </div>
+    <div class="chart-card">
+      <h3>On-Time Status Distribution</h3>
+      <div class="donut-wrap">
+        <svg class="donut" id="donutSvg" width="120" height="120" viewBox="0 0 120 120"></svg>
+        <div class="donut-legend" id="donutLegend"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="section-header">
+    <h2>Lane Detail</h2>
+    <span class="hint" id="rowCount"></span>
+  </div>
+  <div class="card">
+    <table>
+      <thead>
+        <tr>
+          <th data-col="origin"          data-type="string">Origin <span class="si"></span></th>
+          <th data-col="destination"     data-type="string">Destination <span class="si"></span></th>
+          <th data-col="loads"           data-type="number">Loads <span class="si"></span></th>
+          <th data-col="pct"             data-type="number">On-Time % <span class="si"></span></th>
+          <th data-col="avgTransitDays"  data-type="number">Avg Transit (days) <span class="si"></span></th>
+          <th data-col="missedLoads"     data-type="number">Missed Loads <span class="si"></span></th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+      <tfoot><tr><td colspan="6" id="footNote"></td></tr></tfoot>
+    </table>
+  </div>
+
+</div><!-- /dashboard -->
+
+<script>
+// ── Sample data (mirrors lane_data.csv) ──────────────────────────────────────
+const SAMPLE_CSV = `Origin,Destination,Loads,OnTimePct,AvgTransitDays,MissedLoads
+Chicago IL,Atlanta GA,312,91.3,2.1,27
+Los Angeles CA,Dallas TX,278,84.2,2.8,44
+Memphis TN,Columbus OH,195,96.4,1.9,7
+Houston TX,Charlotte NC,241,78.7,2.5,51
+Newark NJ,Miami FL,184,88.6,3.2,21
+Seattle WA,Denver CO,156,93.1,2.4,11
+Indianapolis IN,Kansas City MO,209,97.1,1.6,6
+Phoenix AZ,El Paso TX,133,72.9,1.8,36
+Minneapolis MN,St. Louis MO,167,89.8,2.0,17
+Nashville TN,Louisville KY,228,94.7,1.4,12
+Dallas TX,Chicago IL,301,85.5,2.3,44
+Atlanta GA,New York NY,264,90.1,2.9,26
+Denver CO,Los Angeles CA,189,77.4,2.6,43
+Kansas City MO,Memphis TN,143,98.2,1.7,3
+Charlotte NC,Philadelphia PA,217,92.6,1.8,16
+Miami FL,Houston TX,198,81.3,3.1,37
+Columbus OH,Detroit MI,175,95.8,1.5,7
+El Paso TX,Phoenix AZ,121,69.4,1.9,37
+St. Louis MO,Indianapolis IN,188,96.9,1.6,6
+Louisville KY,Nashville TN,233,93.4,1.3,15`;
+
+// ── State ────────────────────────────────────────────────────────────────────
+let allRows = [];
+let sortCol = "loads";
+let sortDir = "desc";
+let activeFilter = "all";
+let sourceLabel = "";
+
+// ── CSV parser ───────────────────────────────────────────────────────────────
+function parseCSV(text) {
+  const lines = text.trim().split(/\r?\n/);
+  const headers = lines[0].split(",").map(h => h.trim());
+  return lines.slice(1).map(line => {
+    const vals = line.split(",").map(v => v.trim());
+    const obj = {};
+    headers.forEach((h, i) => obj[h] = vals[i] ?? "");
+    return {
+      origin:         obj.Origin         || obj.origin         || "",
+      destination:    obj.Destination    || obj.destination    || "",
+      loads:          parseFloat(obj.Loads           || obj.loads)           || 0,
+      pct:            parseFloat(obj.OnTimePct        || obj.onTimePct        || obj["On-Time %"]) || 0,
+      avgTransitDays: parseFloat(obj.AvgTransitDays   || obj.avgTransitDays)  || 0,
+      missedLoads:    parseFloat(obj.MissedLoads      || obj.missedLoads)     || 0,
+    };
+  }).filter(r => r.origin);
+}
+
+// ── Loaders ──────────────────────────────────────────────────────────────────
+function loadSample() {
+  sourceLabel = "Sample Data";
+  init(parseCSV(SAMPLE_CSV));
+}
+
+function loadFile(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  sourceLabel = file.name;
+  const reader = new FileReader();
+  reader.onload = ev => init(parseCSV(ev.target.result));
+  reader.readAsText(file);
+}
+
+function resetToLoad() {
+  document.getElementById("loadScreen").style.display = "flex";
+  document.getElementById("dashboard").style.display  = "none";
+  document.getElementById("topMeta").textContent = "";
+  document.getElementById("fileInput").value = "";
+}
+
+// ── Init / render ─────────────────────────────────────────────────────────────
+function init(rows) {
+  allRows = rows;
+  document.getElementById("loadScreen").style.display = "none";
+  document.getElementById("dashboard").style.display  = "block";
+  document.getElementById("topMeta").textContent = `Source: ${sourceLabel}  ·  ${rows.length} lanes loaded`;
+
+  updateKPIs(rows);
+  drawBarChart(rows);
+  drawDonut(rows);
+  applyFilters();
+
+  // wire up sortable headers
+  document.querySelectorAll("th[data-col]").forEach(th => {
+    th.addEventListener("click", () => {
+      if (sortCol === th.dataset.col) {
+        sortDir = sortDir === "asc" ? "desc" : "asc";
+      } else {
+        sortCol = th.dataset.col;
+        sortDir = th.dataset.type === "number" ? "desc" : "asc";
+      }
+      applyFilters();
+    });
+  });
+}
+
+// ── KPI cards ────────────────────────────────────────────────────────────────
+function updateKPIs(rows) {
+  const totalLoads  = rows.reduce((s, r) => s + r.loads, 0);
+  const missedTotal = rows.reduce((s, r) => s + r.missedLoads, 0);
+  const wtdAvg      = rows.reduce((s, r) => s + r.pct * r.loads, 0) / (totalLoads || 1);
+  const atRisk      = rows.filter(r => r.pct < 90).length;
+
+  document.getElementById("kpiLanes").textContent  = rows.length;
+  document.getElementById("kpiLoads").textContent  = totalLoads.toLocaleString();
+  document.getElementById("kpiAvg").textContent    = wtdAvg.toFixed(1) + "%";
+  document.getElementById("kpiMissed").textContent = missedTotal.toLocaleString();
+  document.getElementById("kpiRisk").textContent   = atRisk;
+
+  const avg = document.getElementById("kpiAvg");
+  avg.style.color = wtdAvg >= 95 ? "#22c55e" : wtdAvg >= 90 ? "#f59e0b" : "#ef4444";
+}
+
+// ── Bar chart ────────────────────────────────────────────────────────────────
+function drawBarChart(rows) {
+  const top = [...rows].sort((a,b) => b.loads - a.loads).slice(0, 8);
+  const max = top[0]?.loads || 1;
+  document.getElementById("barChart").innerHTML = top.map(r => `
+    <div class="hbar-row">
+      <div class="hbar-label" title="${r.origin}">${r.origin}</div>
+      <div class="hbar-bg">
+        <div class="hbar-fill" style="width:${(r.loads/max*100).toFixed(1)}%;background:${color(r.pct)}"></div>
+      </div>
+      <div class="hbar-val" style="color:${color(r.pct)}">${r.loads}</div>
+    </div>
+  `).join("");
+}
+
+// ── Donut chart ───────────────────────────────────────────────────────────────
+function drawDonut(rows) {
+  const green  = rows.filter(r => r.pct >= 95).length;
+  const yellow = rows.filter(r => r.pct >= 90 && r.pct < 95).length;
+  const red    = rows.filter(r => r.pct < 90).length;
+  const total  = rows.length || 1;
+
+  const cx = 60, cy = 60, radius = 48, stroke = 18;
+  const circumference = 2 * Math.PI * radius;
+
+  const segments = [
+    { count: green,  clr: "#22c55e", label: "On Track (≥95%)" },
+    { count: yellow, clr: "#f59e0b", label: "Watch (90–94%)"  },
+    { count: red,    clr: "#ef4444", label: "At Risk (<90%)"  },
+  ];
+
+  let offset = 0;
+  const circles = segments.map(s => {
+    const frac = s.count / total;
+    const dash = frac * circumference;
+    const gap  = circumference - dash;
+    const el = `<circle cx="${cx}" cy="${cy}" r="${radius}"
+      fill="none" stroke="${s.clr}" stroke-width="${stroke}"
+      stroke-dasharray="${dash.toFixed(2)} ${gap.toFixed(2)}"
+      stroke-dashoffset="${(-offset).toFixed(2)}"
+      style="transition:stroke-dasharray 0.4s ease"/>`;
+    offset += dash;
+    return el;
+  }).join("");
+
+  document.getElementById("donutSvg").innerHTML = circles;
+  document.getElementById("donutLegend").innerHTML = segments.map(s => `
+    <div class="legend-item">
+      <div class="legend-dot" style="background:${s.clr}"></div>
+      <span>${s.label}: <strong>${s.count}</strong></span>
+    </div>
+  `).join("");
+}
+
+// ── Filter + sort + render table ─────────────────────────────────────────────
+function setFilter(btn) {
+  activeFilter = btn.dataset.filter;
+  document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  applyFilters();
+}
+
+function applyFilters() {
+  const q = document.getElementById("searchBox").value.toLowerCase();
+  let rows = allRows.filter(r => {
+    const matchSearch = !q || (r.origin + r.destination).toLowerCase().includes(q);
+    const matchFilter = activeFilter === "all"
+      || (activeFilter === "green"  && r.pct >= 95)
+      || (activeFilter === "yellow" && r.pct >= 90 && r.pct < 95)
+      || (activeFilter === "red"    && r.pct < 90);
+    return matchSearch && matchFilter;
+  });
+
+  rows = rows.sort((a, b) => {
+    let av = a[sortCol], bv = b[sortCol];
+    if (typeof av === "string") { av = av.toLowerCase(); bv = bv.toLowerCase(); }
+    if (av < bv) return sortDir === "asc" ? -1 : 1;
+    if (av > bv) return sortDir === "asc" ? 1  : -1;
+    return 0;
+  });
+
+  renderTable(rows);
+}
+
+function renderTable(rows) {
+  document.getElementById("tbody").innerHTML = rows.map(r => `
+    <tr>
+      <td>${r.origin}</td>
+      <td>${r.destination}</td>
+      <td class="num">${r.loads.toLocaleString()}</td>
+      <td class="num">
+        <div class="pct-wrap">
+          <div class="pct-bg"><div class="pct-fill" style="width:${r.pct}%;background:${color(r.pct)}"></div></div>
+          <span class="pct-lbl" style="color:${color(r.pct)}">${r.pct.toFixed(1)}%</span>
+          <span class="badge ${badgeClass(r.pct)}">${badgeLabel(r.pct)}</span>
+        </div>
+      </td>
+      <td class="num">${r.avgTransitDays.toFixed(1)}</td>
+      <td class="num" style="color:${r.missedLoads > 30 ? '#ef4444' : '#374151'}">${r.missedLoads}</td>
+    </tr>
+  `).join("");
+
+  document.getElementById("rowCount").textContent =
+    `Showing ${rows.length} of ${allRows.length} lanes`;
+
+  const totLoads  = rows.reduce((s,r) => s+r.loads, 0);
+  const totMissed = rows.reduce((s,r) => s+r.missedLoads, 0);
+  const avg = rows.length ? (rows.reduce((s,r) => s+r.pct*r.loads,0) / (totLoads||1)).toFixed(1) : "—";
+  document.getElementById("footNote").textContent =
+    `${rows.length} lanes · ${totLoads.toLocaleString()} loads · weighted avg on-time: ${avg}% · ${totMissed.toLocaleString()} missed loads`;
+
+  document.querySelectorAll("th[data-col]").forEach(th => {
+    th.classList.remove("asc","desc");
+    if (th.dataset.col === sortCol) th.classList.add(sortDir);
+  });
+}
+
+// ── Helpers ──────────────────────────────────────────────────────────────────
+function color(pct)      { return pct >= 95 ? "#22c55e" : pct >= 90 ? "#f59e0b" : "#ef4444"; }
+function badgeClass(pct) { return pct >= 95 ? "g" : pct >= 90 ? "y" : "r"; }
+function badgeLabel(pct) { return pct >= 95 ? "On Track" : pct >= 90 ? "Watch" : "At Risk"; }
+</script>
+</body>
+</html>

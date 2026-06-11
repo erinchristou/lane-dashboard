@@ -1,0 +1,21 @@
+Origin,Destination,Loads,OnTimePct,AvgTransitDays,MissedLoads
+Chicago IL,Atlanta GA,312,91.3,2.1,27
+Los Angeles CA,Dallas TX,278,84.2,2.8,44
+Memphis TN,Columbus OH,195,96.4,1.9,7
+Houston TX,Charlotte NC,241,78.7,2.5,51
+Newark NJ,Miami FL,184,88.6,3.2,21
+Seattle WA,Denver CO,156,93.1,2.4,11
+Indianapolis IN,Kansas City MO,209,97.1,1.6,6
+Phoenix AZ,El Paso TX,133,72.9,1.8,36
+Minneapolis MN,St. Louis MO,167,89.8,2.0,17
+Nashville TN,Louisville KY,228,94.7,1.4,12
+Dallas TX,Chicago IL,301,85.5,2.3,44
+Atlanta GA,New York NY,264,90.1,2.9,26
+Denver CO,Los Angeles CA,189,77.4,2.6,43
+Kansas City MO,Memphis TN,143,98.2,1.7,3
+Charlotte NC,Philadelphia PA,217,92.6,1.8,16
+Miami FL,Houston TX,198,81.3,3.1,37
+Columbus OH,Detroit MI,175,95.8,1.5,7
+El Paso TX,Phoenix AZ,121,69.4,1.9,37
+St. Louis MO,Indianapolis IN,188,96.9,1.6,6
+Louisville KY,Nashville TN,233,93.4,1.3,15
